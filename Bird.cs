@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace FlappyBird;
 using Spectre.Console;
 
@@ -78,11 +76,11 @@ public class Bird : IDrawable, IDisposable
             {
                 if (Sprite[row][col] == ' ') continue;
 
-                var cell = new Position(Position.X + col, Position.Y + row);
+                var cell = Position + new Position(col, row);
                 if (_isColliding(cell)) return true;
             }
         }
-
+        
         return false;
     }
     

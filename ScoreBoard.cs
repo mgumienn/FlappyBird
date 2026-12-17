@@ -5,11 +5,13 @@ namespace FlappyBird;
 
 public class ScoreBoard : IDrawable, IDisposable
 {
+    private const string SaveFile = "best_score.json";
+
     private readonly Game _game;
     private readonly PipeManager _pipes;
 
-    public int Score { get; private set; }
-    public int BestScore { get; private set; }
+    public Score Current { get; private set; }
+    public Score BestScore { get; private set; }
 
     public ScoreBoard(Game game, PipeManager pipes)
     {
@@ -22,20 +24,20 @@ public class ScoreBoard : IDrawable, IDisposable
 
     private void OnPipePassed(Pipe pipe)
     {
-        Score += 1;
-        if (Score > BestScore)
+        Current += 1;
+        if (Current > BestScore)
         {
-            BestScore = Score;
+            BestScore = Current;
             SaveBestScore();
         }
     }
 
     private void OnRestarted(Game sender)
     {
-        Score = 0;
+        Current = new Score(0);
     }
 
-    private static string Row(string label, int value, int width)
+    private static string Row(string label, Score value, int width)
     {
         var number = value.ToString();
         return label + number.PadLeft(width - label.Length);
@@ -46,10 +48,13 @@ public class ScoreBoard : IDrawable, IDisposable
         const int inner = 16;
         const int contentWidth = inner - 2;
 
+        bool isRecord = Current == BestScore && Current > new Score(0);
+
         string[] lines =
         {
-            Row("Score:", Score, contentWidth),
-            Row("Best score:", BestScore, contentWidth)
+            Row("Score:", Current, contentWidth),
+            Row("Best score:", BestScore, contentWidth),
+            (isRecord ? "NEW RECORD!" : "").PadRight(contentWidth)
         };
 
         var box = new string[lines.Length + 2];
@@ -64,17 +69,25 @@ public class ScoreBoard : IDrawable, IDisposable
 
     public void SaveBestScore()
     {
-        var json = new { BestScore = BestScore };
-        File.WriteAllText("best_score.json", JsonSerializer.Serialize(json));
+        var json = new { BestScore = BestScore.Value };
+        File.WriteAllText(SaveFile, JsonSerializer.Serialize(json));
     }
 
     public void LoadBestScore()
     {
-            if (!File.Exists("best_score.json"))
-        return;
-        var json = File.ReadAllText("best_score.json");
-        using var doc = JsonDocument.Parse(json);
-        BestScore = doc.RootElement.GetProperty("BestScore").GetInt32();
+        if (!File.Exists(SaveFile))
+            return;
+
+        try
+        {
+            var json = File.ReadAllText(SaveFile);
+            using var doc = JsonDocument.Parse(json);
+            BestScore = new Score(doc.RootElement.GetProperty("BestScore").GetInt32());
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or IOException)
+        {
+            BestScore = new Score(0);
+        }
     }
 
     public void Dispose()

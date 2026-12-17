@@ -1,5 +1,6 @@
 namespace FlappyBird;
 using Spectre.Console;
+using Spectre.Console.Rendering;
 
 public class Game
 {
@@ -9,10 +10,14 @@ public class Game
     public event GameEventHandler? Restarted;
 
     public Func<string> GameOverDetails { get; set; } = () => "";
+    public Func<IRenderable>? Footer { get; set; }
+
+    private IRenderable Compose(IRenderable main) =>
+        Footer is null ? main : new Rows(main, Footer());
     private bool _isGameOver;
     public void EndRound() => _isGameOver = true;
     
-    public readonly List<IDrawable> _drawables = new();
+    private readonly List<IDrawable> _drawables = new();
     private bool _running;
     private readonly GameScreen _screen;
     
@@ -41,13 +46,13 @@ public class Game
 
                 if (_isGameOver)
                 {
-                    ctx.UpdateTarget(ScreenRenderer.ToGameOverPanel(Width, Height, GameOverDetails()));
+                    ctx.UpdateTarget(Compose(ScreenRenderer.ToGameOverPanel(Width, Height, GameOverDetails())));
                 }
                 else
                 {
                     Tick?.Invoke(this);
                     Draw();
-                    ctx.UpdateTarget(ScreenRenderer.ToPanel(_screen));
+                    ctx.UpdateTarget(Compose(ScreenRenderer.ToPanel(_screen)));
                 }
 
                 ctx.Refresh();
